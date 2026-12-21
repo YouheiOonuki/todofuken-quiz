@@ -64,6 +64,7 @@
    * opts = { mode, regions: ['kanto', ...]（空なら全国）, count: 10, seed, choices: 4 }
    * 問題: { mode, code（正解の都道府県）, fact（名物・名所のとき）, choices（4 択のとき。正解を含む並び）}
    * 選択肢のまぎらわしさ: 正解と同じ地方から先に選ぶ（地方で絞っていないとき）。足りなければ全国から
+   * 名物・名所では、その名物でも知られる別の県（data.js の also）を選択肢に入れない
    */
   function makeRound(prefs, opts) {
     var rand = rng(opts.seed || Date.now());
@@ -73,9 +74,14 @@
     var picked = shuffle(pool, rand).slice(0, count);
     return picked.map(function (p) {
       var q = { mode: opts.mode, code: p.code };
-      if (opts.mode === 'fact') q.fact = p.facts[Math.floor(rand() * p.facts.length)];
+      var also = [];
+      if (opts.mode === 'fact') {
+        var i = Math.floor(rand() * p.facts.length);
+        q.fact = p.facts[i];
+        also = p.also[i];
+      }
       if (opts.mode !== 'touch') {
-        var others = candidates(prefs, opts.mode, null).filter(function (x) { return x.code !== p.code; });
+        var others = candidates(prefs, opts.mode, null).filter(function (x) { return x.code !== p.code && also.indexOf(x.code) < 0; });
         var same = shuffle(others.filter(function (x) { return x.region === p.region; }), rand);
         var rest = shuffle(others.filter(function (x) { return x.region !== p.region; }), rand);
         var wrong = same.slice(0, Math.min(nChoices - 1, 2)).concat(rest).slice(0, nChoices - 1);
