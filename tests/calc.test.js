@@ -64,6 +64,35 @@ test('makeRound: 10 問、重複なし、4 択は正解を含み重複なし。s
   }
 });
 
+test('データ: 並べない県（ALSO）は、今ある名物に付き、県コード 1〜47・正解の県を含まない・重複なし', () => {
+  const owner = new Map(D.PREFS.flatMap((p) => p.facts.map((f) => [f, p.code])));
+  for (const [fact, codes] of Object.entries(D.ALSO)) {
+    assert.ok(owner.has(fact), `${fact} は facts に無い`);
+    assert.ok(codes.length > 0, fact);
+    assert.equal(new Set(codes).size, codes.length, fact);
+    for (const c of codes) assert.ok(Number.isInteger(c) && c >= 1 && c <= 47 && c !== owner.get(fact), `${fact}: ${c}`);
+  }
+  // 農産物・水産物で、統計の上の県が分かっている名物（原点 第 12 回で 2 つ正解に見えた 6 つ）
+  const has = (fact, code) => assert.ok(D.ALSO[fact].includes(code), `${fact}: ${code}`);
+  has('マンゴー', 47); has('みかん', 30); has('ぶどう', 20); has('もも', 19); has('お{茶|ちゃ}', 46); has('りんご', 20);
+});
+
+test('makeRound: 名物・名所の 4 択に、並べない県が出ない。4 択は必ず 4 つ（全国と 8 つの地方、種 1〜3,000）', () => {
+  const byCode = new Map(D.PREFS.map((p) => [p.code, p]));
+  const seen = new Set();
+  for (const regions of [[], ...D.REGIONS.map((r) => [r.key])]) {
+    for (let seed = 1; seed <= 3000; seed++) {
+      for (const q of C.makeRound(D.PREFS, { mode: 'fact', regions, count: 10, seed })) {
+        seen.add(q.fact);
+        assert.equal(new Set(q.choices).size, 4, `${q.fact} 種 ${seed}`);
+        assert.ok(q.choices.includes(q.code), `${q.fact} 種 ${seed}`);
+        for (const c of D.ALSO[q.fact] || []) assert.ok(!q.choices.includes(c), `${q.fact} に ${byCode.get(c).name}（種 ${seed}）`);
+      }
+    }
+  }
+  assert.equal(seen.size, 94);
+});
+
 test('makeRound: 地方で絞ると、その地方からだけ出る。県庁所在地のモードに東京都は出ない', () => {
   const r = C.makeRound(D.PREFS, { mode: 'name', regions: ['shikoku'], count: 10, seed: 1 });
   assert.equal(r.length, 4);
